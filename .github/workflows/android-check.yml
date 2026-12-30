@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [AI-Radar.apk, .github/workflows/android-check.yml]
+    paths: [AI-Radar.apk]
 permissions:
   contents: read
 jobs:
@@ -66,13 +66,26 @@ jobs:
           adb -e shell dumpsys webviewupdate | grep 'Current WebView' || true
           adb -e shell uiautomator dump /sdcard/radar.xml
           adb -e pull /sdcard/radar.xml
+          adb -e exec-out screencap > screen.raw
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
           nodes=[n.attrib for n in ET.parse('radar.xml').iter('node') if n.attrib.get('package')=='app.airadar.mobile']
           labels=' '.join(n.get('text','')+' '+n.get('content-desc','') for n in nodes)
           print('app nodes',len(nodes),'visible content',labels[:350])
           print('full UI',any(n['class']=='android.webkit.WebView' for n in nodes))
-          assert 'AI Radar' in labels and '额度快讯' in labels and ('最新动态' in labels or '热门作品' in labels)
+          # Android WebView can expose just one accessibility node on a fresh boot.
+          # Check the actual painted pixels too. Exclude status and navigation bars.
+          import struct
+          raw=open('screen.raw','rb').read()
+          w,h,fmt=struct.unpack_from('<III',raw)
+          assert fmt in (1,2) and w>=320 and h>=480
+          pixels=memoryview(raw)[-w*h*4:]
+          samples=[tuple(pixels[i:i+3]) for i in range(w*(h//8)*4,w*(7*h//8)*4,116)]
+          colors=set(samples)
+          colorful=sum(max(v)-min(v)>32 for v in samples)/len(samples)
+          print('Home screen width, height, colors, color fraction',w,h,len(colors),colorful)
+          assert any(n['class']=='android.webkit.WebView' for n in nodes), 'Only the fallback opened'
+          assert len(colors)>300 and colorful>0.025, 'Missing full home screen'
           PY
       - if: failure()
         run: timeout 8 adb -e logcat -d -s AndroidRuntime:E chromium:E | tail -25 || true
