@@ -228,7 +228,7 @@ async function writeFinder(){
   ['embed.mjs','ort.wasm.bundle.min.mjs','ort-wasm-simd-threaded.wasm','bge-zh.part1.bin','bge-zh.part2.bin','vocab.txt','LICENSES.txt','ThirdPartyNotices.txt','prototypes.json'])
  await writeModel('finder-gte.gz','8c02bd2f20aa1957afe30b472b071dcb3363b33dda6e79b820a9ec9820b364d8','finder-v1',
   ['gte-embed.mjs','gte-vocab.txt','gte-zh.part1.bin','gte-zh.part2.bin','gte-LICENSE.txt','gte-prototypes.json'])
- await writeModel('webllm.gz','4907c1e2c2436d74eda9ba17e325510a394cc658d2e91620a0338a45318aefda','webllm-v1',
+ await writeModel('webllm.gz','77c843267d79b22c39fae5d2c551f2315556ac124ad2558552d2ebd24a81e827','webllm-v2',
   ['webllm.mjs','models.json','LICENSES.txt'])
 }
 
