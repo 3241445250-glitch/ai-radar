@@ -14,6 +14,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Locate Android SDK tools
         run: |
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
@@ -30,9 +31,11 @@ jobs:
           if test -w /dev/kvm; then
             "$emu" "${args[@]}" >emu.log 2>&1 &
           else
-            sudo -u "$USER" -g kvm env HOME="$HOME" ANDROID_HOME="$ANDROID_HOME" "$emu" "${args[@]}" >emu.log 2>&1 &
+            sudo -n runuser -u "$USER" -g kvm -- env HOME="$HOME" ANDROID_HOME="$ANDROID_HOME" "$emu" "${args[@]}" >emu.log 2>&1 &
           fi
+          device=$!
           for attempt in {1..90}; do
+            if ! kill -0 "$device" 2>/dev/null; then break; fi
             if adb -e shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then exit 0; fi
             sleep 2
           done
@@ -41,6 +44,17 @@ jobs:
       - name: Install release and verify offline home
         run: |
           adb -e shell input keyevent 82
+          git show e3452f5a554d021500263bff6caf7006c834c90c:AI-Radar.apk > baseline.apk
+          adb -e install baseline.apk
+          adb -e shell am start -W -n app.airadar.mobile/.MainActivity
+          sleep 8
+          adb -e shell uiautomator dump /sdcard/baseline.xml || true
+          adb -e pull /sdcard/baseline.xml || true
+          if test -s baseline.xml; then
+            echo "Visible labels before update"
+            grep -oE 'AI Radar|最新动态|额度快讯|热门作品' baseline.xml | sort -u || true
+          fi
+          adb -e shell am force-stop app.airadar.mobile
           adb -e install -r AI-Radar.apk
           adb -e shell am start -W -n app.airadar.mobile/.MainActivity
           sleep 9
@@ -57,4 +71,4 @@ jobs:
           assert 'AI Radar' in labels and '额度快讯' in labels and ('最新动态' in labels or '热门作品' in labels)
           PY
       - if: failure()
-        run: adb -e logcat -d -s AndroidRuntime:E chromium:E | tail -25 || true
+        run: timeout 8 adb -e logcat -d -s AndroidRuntime:E chromium:E | tail -25 || true
