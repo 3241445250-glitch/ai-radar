@@ -31,7 +31,7 @@ aside a{display:block;font-size:.93rem}footer{color:var(--muted);font-size:.89re
 </style>
 </head>
 <body><div>
-<header><b><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" fill="none" aria-hidden="true"><path d="M39 19a17.5 17.5 0 1 1-14-14" stroke="#3266ff" stroke-width="4.9" stroke-linecap="round"/><path d="M31.6 21.9a9.7 9.7 0 1 1-10-9.6" stroke="#3266ff" stroke-width="4.4" stroke-linecap="round"/><path d="m19.2 19.5 18-15.3q2.6-1.7 1 1L24.9 24.6c-3.4 4.2-9.9-.7-5.7-5.1Z" fill="#3266ff"/></svg>AI Radar</b><a href="https://ai-radar-cn-edy.lively-kite-7842.chatgpt.site/">浏览网页版</a></header>
+<header><b><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" fill="none" aria-hidden="true"><path d="M39 19a17.5 17.5 0 1 1-14-14" stroke="#3266ff" stroke-width="4.9" stroke-linecap="round"/><path d="M31.6 21.9a9.7 9.7 0 1 1-10-9.6" stroke="#3266ff" stroke-width="4.4" stroke-linecap="round"/><path d="m19.2 19.5 18-15.3q2.6-1.7 1 1L24.9 24.6c-3.4 4.2-9.9-.7-5.7-5.1Z" fill="#3266ff"/></svg>AI Radar</b><a href="./web/">浏览网页版</a></header>
 <main>
 <article>
 <section id="android">
@@ -49,7 +49,7 @@ aside a{display:block;font-size:.93rem}footer{color:var(--muted);font-size:.89re
 <details><summary>核对安装包</summary><p>应用包名为 app.airadar.mobile，文件的 SHA-256 校验值如下。</p><code>199546358c063370c89ffe1f48831814bad82dd0b3aba20bb687ea2e6cf279f3</code></details>
 </section>
 <details id="ios"><summary>iPhone 和 iPad 安装说明</summary>
-<p>用 Safari 打开 AI Radar 网页版，点「分享」，选择「添加到主屏幕」。首次打开需要能访问网页版。</p><a href="https://ai-radar-cn-edy.lively-kite-7842.chatgpt.site/">打开 AI Radar 网页版</a></details>
+<p>用 Safari 打开 AI Radar 网页版，点「分享」，选择「添加到主屏幕」。首次打开需要能访问网页版。</p><a href="./web/">打开 AI Radar 网页版</a></details>
 </article>
 <aside><img src="./qr.png?v=105" width="250" height="250" alt="AI Radar 手机下载二维码"><div><b>手机扫码下载</b><a href="./qr.png?v=105" download="AI-Radar-QR.png">保存二维码</a></div></aside>
 </main>
@@ -70,7 +70,7 @@ if(inApp&&!apple){
  catch{el('addr').textContent='请长按复制 '+url}
  }
 }
-if(android&&!inApp&&!apple&&document.visibilityState==='visible'){
+if(android&&!inApp&&!apple&&document.visibilityState==='visible'&&!new URLSearchParams(location.search).has('install')){
  try{if(!sessionStorage.getItem('apk-requested')){sessionStorage.setItem('apk-requested','1');el('apk').click()}}catch{}
 }
 </script></body></html>

@@ -1,5 +1,5 @@
 // Public, read-only inputs. No API keys or third-party packages are needed.
-import { lstat, readFile, writeFile, readdir, copyFile } from 'node:fs/promises'
+import { lstat, readFile, writeFile, readdir, copyFile, mkdir } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 
 const primary = 'https://ai-radar-cn-edy.lively-kite-7842.chatgpt.site/api/'
@@ -37,11 +37,11 @@ function checkData(d) {
   const guides = Object.values(d.guides)
   if (!guides.length || !guides.every(g => Array.isArray(g) && g.length === 4 && https(g[0]) && g.every(text))) return
   for (const rows of [d.updates, d.projects, d.discover]) {
-    if (!list(rows) || !rows.every(x => object(x) && text(x.title) && https(x.url) && text(x.product) && text(x.kind))) return
+    if (!list(rows) || !rows.every(x => object(x) && text(x.title) && https(x.url) && text(x.product) && text(x.kind) && text(x.date))) return
   }
   if (!d.status.every(s => object(s) && https(s.url) && text(s.source) && typeof s.ok === 'boolean')) return
   if (d.showcase != null && (!object(d.showcase) || !Array.isArray(d.showcase.items) ||
-      !d.showcase.items.every(x => object(x) && text(x.title) && https(x.url) && (!x.thumbnail || https(x.thumbnail))))) return
+      !d.showcase.items.every(x => object(x) && text(x.title) && https(x.url) && Array.isArray(x.models) && (!x.thumbnail || https(x.thumbnail))))) return
   const {guides: byProduct, updates, projects, discover, status, when, showcase} = d
   return {guides: byProduct, updates, projects, discover, status, when, showcase}
 }
@@ -84,8 +84,35 @@ async function read(kind, url) {
   }
 }
 
+// First paint and the interactive reader work without contacting the primary host.
+async function writeReader(json) {
+  const {html,files}=JSON.parse(await getBytes(new URL('./web-assets.json',import.meta.url),4*1024*1024))
+  const allowed=/^(?:public\/(?:app\.js|style\.css|art\/seedworld\.webp|radar\.svg|logos\/[\w-]+\.svg)|THIRD-PARTY\.txt|manifest\.webmanifest|(?:apple-touch-icon|icon-192|icon-512)\.png)$/
+  if(!html.includes('/*snapshot*/') || !html.includes('<!--reader-->') || !files['public/app.js'] || !files['public/style.css']) throw Error()
+  await mkdir(file('web/public/art/'),{recursive:true})
+  await mkdir(file('web/public/logos/'),{recursive:true})
+  for(const [path,base64] of Object.entries(files)){
+    if(!allowed.test(path)) throw Error()
+    const content=Buffer.from(base64,'base64')
+    if(!content.length || content.toString('base64')!==base64) throw Error()
+    await writeFile(file('web/'+path),content,{flag:'wx'})
+  }
+  const escape=s=>s.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+  const link=row=>'<a class="entry" rel="noreferrer" href="'+escape(row.url)+'">'+escape(row.title)+'</a>'
+  const data=JSON.parse(json)
+  const stamp=new Intl.DateTimeFormat('zh-CN',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Shanghai'}).format(new Date(data.when))
+  const reader='<p>快速阅读 · 北京时间 '+stamp+'<br>完整页面加载期间，可直接阅读以下原文。</p>'+
+    '<nav><a href="./">重新加载</a><a href="../?install=1">下载 App</a></nav>'+
+    (data.quota.events.length?'<h2>额度快讯</h2>'+link(data.quota.events[0]):'')+
+    '<h2>最新动态</h2>'+data.updates.slice(0,8).map(link).join('')
+  const safe=json.replaceAll('<','\\u003c').replaceAll('\u2028','\\u2028').replaceAll('\u2029','\\u2029')
+  const page=html.replace(/<!--reader-->|\/\*snapshot\*\//g,key=>key==='<!--reader-->'?reader:safe)
+  await writeFile(file('web/index.html'),page,{flag:'wx'})
+  console.log('Published reader timestamps (UTC)',data.when,data.quota.checked)
+}
+
 async function refresh() {
-  // Only the five expected regular files are eligible for the published artifact.
+  // Start with just the five expected regular files. Generate the reader after validation.
   if (!(await lstat(publicDir)).isDirectory()) throw Error()
   const entries = await readdir(publicDir, {withFileTypes: true})
   if (entries.length !== assets.length || !entries.every(e => e.isFile() && assets.includes(e.name))) throw Error()
@@ -115,7 +142,10 @@ async function refresh() {
   const name=index.match(/href="\.\/(AI-Radar-\d+\.\d+\.\d+\.apk)"/)?.[1]
   const hash=createHash('sha256').update(await readFile(file('AI-Radar.apk'))).digest('hex')
   if(!name || !index.includes(hash)) throw Error('Installer and download page must match')
-  if(process.env.GITHUB_ACTIONS==='true')await copyFile(file('AI-Radar.apk'),file(name))
+  if(process.env.GITHUB_ACTIONS==='true'){
+    await copyFile(file('AI-Radar.apk'),file(name))
+    await writeReader(output.data)
+  }
 }
 
 refresh().catch(() => {
