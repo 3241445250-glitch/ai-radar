@@ -208,20 +208,28 @@ async function writeLibrary() {
   throw Error('No complete library snapshot')
 }
 
-async function writeFinder(){
-  const bytes=await getBytes(new URL('./finder.gz',import.meta.url),25*1024*1024)
-  if(createHash('sha256').update(bytes).digest('hex')!=='7dbee70eea2de950f3c5a60dff3259e07b87c4488097b9361786e1020d7deee5')throw Error('Model integrity failure')
+async function writeModel(archive,digest,folder,names){
+  const bytes=await getBytes(new URL('./'+archive,import.meta.url),25*1024*1024)
+  if(createHash('sha256').update(bytes).digest('hex')!==digest)throw Error('Model integrity failure')
   const data=gunzipSync(bytes,{maxOutputLength:48*1024*1024})
-  await mkdir(file('web/finder-v1/'))
+  await mkdir(file('web/'+folder+'/'),{recursive:true})
   let pos=0
-  for(const name of ['embed.mjs','ort.wasm.bundle.min.mjs','ort-wasm-simd-threaded.wasm','bge-zh.part1.bin','bge-zh.part2.bin','vocab.txt','LICENSES.txt','ThirdPartyNotices.txt','prototypes.json']){
+  for(const name of names){
     const size=data.readUInt32BE(pos)
     pos+=4
     if(!size||pos+size>data.length)throw Error('Bad model file')
-    await writeFile(file('web/finder-v1/'+name),data.subarray(pos,pos+size),{flag:'wx'})
+    await writeFile(file('web/'+folder+'/'+name),data.subarray(pos,pos+size),{flag:'wx'})
     pos+=size
   }
   if(pos!==data.length)throw Error('Bad model package')
+}
+async function writeFinder(){
+ await writeModel('finder.gz','7dbee70eea2de950f3c5a60dff3259e07b87c4488097b9361786e1020d7deee5','finder-v1',
+  ['embed.mjs','ort.wasm.bundle.min.mjs','ort-wasm-simd-threaded.wasm','bge-zh.part1.bin','bge-zh.part2.bin','vocab.txt','LICENSES.txt','ThirdPartyNotices.txt','prototypes.json'])
+ await writeModel('finder-gte.gz','8c02bd2f20aa1957afe30b472b071dcb3363b33dda6e79b820a9ec9820b364d8','finder-v1',
+  ['gte-embed.mjs','gte-vocab.txt','gte-zh.part1.bin','gte-zh.part2.bin','gte-LICENSE.txt','gte-prototypes.json'])
+ await writeModel('webllm.gz','4907c1e2c2436d74eda9ba17e325510a394cc658d2e91620a0338a45318aefda','webllm-v1',
+  ['webllm.mjs','models.json','LICENSES.txt'])
 }
 
 async function refresh() {
