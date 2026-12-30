@@ -1,5 +1,6 @@
 // Public, read-only inputs. No API keys or third-party packages are needed.
-import { lstat, readFile, writeFile, readdir } from 'node:fs/promises'
+import { lstat, readFile, writeFile, readdir, copyFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
 
 const primary = 'https://ai-radar-cn-edy.lively-kite-7842.chatgpt.site/api/'
 const deployed = 'https://3241445250-glitch.github.io/ai-radar/'
@@ -109,6 +110,12 @@ async function refresh() {
     if (Buffer.byteLength(output[kind]) > limits[kind]) throw Error()
   }
   await Promise.all(Object.entries(output).map(([k, json]) => writeFile(file(k + '.json'), json)))
+  // Give the current installer a distinct name on phones that already downloaded a previous release.
+  const index=await readFile(file('index.html'),'utf8')
+  const name=index.match(/href="\.\/(AI-Radar-\d+\.\d+\.\d+\.apk)"/)?.[1]
+  const hash=createHash('sha256').update(await readFile(file('AI-Radar.apk'))).digest('hex')
+  if(!name || !index.includes(hash)) throw Error('Installer and download page must match')
+  if(process.env.GITHUB_ACTIONS==='true')await copyFile(file('AI-Radar.apk'),file(name))
 }
 
 refresh().catch(() => {
