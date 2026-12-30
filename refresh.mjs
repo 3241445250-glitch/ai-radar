@@ -88,9 +88,12 @@ async function read(kind, url) {
 // First paint and the interactive reader work without contacting the primary host.
 async function writeReader(json) {
   const {html,files}=JSON.parse(await getBytes(new URL('./web-assets.json',import.meta.url),4*1024*1024))
-  const allowed=/^(?:public\/(?:app\.js|style\.css|art\/seedworld\.webp|radar\.svg|logos\/[\w-]+\.svg)|THIRD-PARTY\.txt|manifest\.webmanifest|(?:apple-touch-icon|icon-192|icon-512)\.png)$/
+  const allowed=/^(?:public\/(?:app\.js|style\.css|art\/(?:seedworld|radar-cover)\.webp|radar\.svg|logos\/[\w-]+\.svg)|THIRD-PARTY\.txt|manifest\.webmanifest|(?:apple-touch-icon|icon-192|icon-512)\.png)$/
   if(!html.includes('/*snapshot*/') || !html.includes('<!--reader-->') || !files['public/app.js'] || !files['public/style.css']) throw Error()
   await mkdir(file('web/public/art/'),{recursive:true})
+  const film=await getBytes(new URL('./radar-30s.mp4',import.meta.url),16*1024*1024)
+  if(!files['public/art/radar-cover.webp']||createHash('sha256').update(film).digest('hex')!=='48f9f65f0730092dbf7da359442a90cd19c43e53b30ccf12d0a483cde8c4075f')throw Error('Missing or invalid product film')
+  await writeFile(file('web/public/art/radar-30s.mp4'),film,{flag:'wx'})
   await mkdir(file('web/public/logos/'),{recursive:true})
   for(const [path,base64] of Object.entries(files)){
     if(!allowed.test(path)) throw Error()
