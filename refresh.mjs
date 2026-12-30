@@ -1,6 +1,7 @@
 // Public, read-only inputs. No API keys or third-party packages are needed.
 import { lstat, readFile, writeFile, readdir, copyFile, mkdir } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
+import { gunzipSync } from 'node:zlib'
 
 const primary = 'https://ai-radar-cn-edy.lively-kite-7842.chatgpt.site/api/'
 const deployed = 'https://3241445250-glitch.github.io/ai-radar/'
@@ -111,6 +112,118 @@ async function writeReader(json) {
   console.log('Published reader timestamps (UTC)',data.when,data.quota.checked)
 }
 
+// A reader can only use whole snapshots. Never mix manifests, even if the
+// previous Pages deployment has some of the chunks needed by the newest one.
+const libraryIndexLimit = 1_500_000
+const libraryPartLimit = 4_000_000
+
+function libraryManifest(m) {
+  if (!object(m) || m.schema !== 1 || !validTime(m.checked) || !list(m.parts) ||
+      !Number.isSafeInteger(m.total) || m.total <= 0) return
+  const keys = new Set()
+  let count = 0
+  for (const p of m.parts) {
+    if (!object(p) || !text(p.key) || !/^[0-9a-f]{24}$/.test(p.key) || keys.has(p.key) ||
+        !Number.isSafeInteger(p.count) || p.count < 1 || !text(p.platform) ||
+        !Array.isArray(p.models) || !p.models.every(text)) return
+    keys.add(p.key)
+    count += p.count
+  }
+  if (count === m.total && Buffer.byteLength(JSON.stringify(m)) <= libraryIndexLimit) return {manifest:m, keys}
+}
+
+function libraryPart(key, value) {
+  if (!object(value) || !list(value.items)) return
+  const json = JSON.stringify(value)
+  if (Buffer.byteLength(json) > libraryPartLimit ||
+      createHash('sha256').update(json).digest('hex').slice(0,24) !== key) return
+  return {json, count:value.items.length}
+}
+
+async function libraryJSON(url, max) {
+  const raw = await getBytes(url, max)
+  return JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(raw))
+}
+
+async function writeLibrary() {
+  const chunks = new Map()
+  const roots = [new URL('library/',primary), new URL('web/library/',deployed)]
+  const candidates = await Promise.all(roots.map(async root => {
+    try {
+      const index = libraryManifest(await libraryJSON(new URL('index.json',root), libraryIndexLimit))
+      if (index) return {...index, root}
+    } catch { /* The other mirror or bundled seed can still work. */ }
+  }))
+  try {
+    const gzip = await getBytes(new URL('./library.json.gz', import.meta.url), 100 * 1024 * 1024)
+    const seed = JSON.parse(gunzipSync(gzip, {maxOutputLength: 384 * 1024 * 1024}))
+    const index = libraryManifest(seed.manifest)
+    if (index && object(seed.parts)) {
+      for (const key of index.keys) {
+        const part = libraryPart(key, seed.parts[key])
+        if (part) chunks.set(key, part)
+      }
+      candidates.push(index)
+    }
+  } catch { /* A missing or corrupt seed must not block the news reader. */ }
+
+  const sources = candidates.filter(Boolean).sort((a,b) => Date.parse(b.manifest.checked) - Date.parse(a.manifest.checked))
+  const tried = new Set()
+  for (const {manifest, root} of sources) {
+    // Bound the work per remote candidate so a failed download leaves enough
+    // time for a complete older snapshot under the five-minute Actions limit.
+    const deadline = Date.now() + 65_000
+    let cursor = 0, incomplete = false
+    async function worker() {
+      while (!incomplete && cursor < manifest.parts.length) {
+        const {key,count} = manifest.parts[cursor++]
+        if (!chunks.has(key)) {
+          for (const source of sources) {
+            if (!source.root || !source.keys.has(key)) continue
+            const url = new URL(key+'.json', source.root)
+            if (incomplete || Date.now() >= deadline) break
+            if (tried.has(url.href)) continue
+            tried.add(url.href)
+            try {
+              const part = libraryPart(key, await libraryJSON(url, libraryPartLimit))
+              if (!part) continue
+              chunks.set(key, part)
+              break
+            } catch { /* Try a mirror advertising the exact same hash. */ }
+          }
+        }
+        if (chunks.get(key)?.count !== count) incomplete = true
+      }
+    }
+    await Promise.all(Array.from({length:4}, worker))
+    if (incomplete) continue
+    await mkdir(file('web/library/'))
+    for (const {key} of manifest.parts) {
+      await writeFile(file('web/library/'+key+'.json'), chunks.get(key).json, {flag:'wx'})
+    }
+    await writeFile(file('web/library/index.json'), JSON.stringify(manifest), {flag:'wx'})
+    console.log('Published library', root?.hostname || 'seed', manifest.checked, manifest.total, manifest.parts.length)
+    return
+  }
+  throw Error('No complete library snapshot')
+}
+
+async function writeFinder(){
+  const bytes=await getBytes(new URL('./finder.gz',import.meta.url),25*1024*1024)
+  if(createHash('sha256').update(bytes).digest('hex')!=='7dbee70eea2de950f3c5a60dff3259e07b87c4488097b9361786e1020d7deee5')throw Error('Model integrity failure')
+  const data=gunzipSync(bytes,{maxOutputLength:48*1024*1024})
+  await mkdir(file('web/finder-v1/'))
+  let pos=0
+  for(const name of ['embed.mjs','ort.wasm.bundle.min.mjs','ort-wasm-simd-threaded.wasm','bge-zh.part1.bin','bge-zh.part2.bin','vocab.txt','LICENSES.txt','ThirdPartyNotices.txt','prototypes.json']){
+    const size=data.readUInt32BE(pos)
+    pos+=4
+    if(!size||pos+size>data.length)throw Error('Bad model file')
+    await writeFile(file('web/finder-v1/'+name),data.subarray(pos,pos+size),{flag:'wx'})
+    pos+=size
+  }
+  if(pos!==data.length)throw Error('Bad model package')
+}
+
 async function refresh() {
   // Start with just the five expected regular files. Generate the reader after validation.
   if (!(await lstat(publicDir)).isDirectory()) throw Error()
@@ -145,6 +258,8 @@ async function refresh() {
   if(process.env.GITHUB_ACTIONS==='true'){
     await copyFile(file('AI-Radar.apk'),file(name))
     await writeReader(output.data)
+    await writeFinder()
+    await writeLibrary().catch(() => console.warn('Library unavailable. News reader retained.'))
   }
 }
 
