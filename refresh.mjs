@@ -88,7 +88,7 @@ async function read(kind, url) {
 // First paint and the interactive reader work without contacting the primary host.
 async function writeReader(json) {
   const {html,files}=JSON.parse(await getBytes(new URL('./web-assets.json',import.meta.url),4*1024*1024))
-  const allowed=/^(?:public\/(?:app\.js|style\.css|art\/(?:seedworld|radar-cover)\.webp|radar\.svg|logos\/[\w-]+\.svg)|THIRD-PARTY\.txt|manifest\.webmanifest|(?:apple-touch-icon|icon-192|icon-512)\.png)$/
+  const allowed=/^(?:public\/(?:app\.js|style\.css|art\/(?:seedworld|radar-cover|author)\.webp|radar\.svg|logos\/[\w-]+\.svg)|THIRD-PARTY\.txt|manifest\.webmanifest|(?:apple-touch-icon|icon-192|icon-512)\.png)$/
   if(!html.includes('/*snapshot*/') || !html.includes('<!--reader-->') || !files['public/app.js'] || !files['public/style.css']) throw Error()
   await mkdir(file('web/public/art/'),{recursive:true})
   const film=await getBytes(new URL('./radar-30s.mp4',import.meta.url),16*1024*1024)
