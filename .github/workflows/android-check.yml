@@ -1,0 +1,55 @@
+name: Android launch check
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [AI-Radar.apk, .github/workflows/android-check.yml]
+permissions:
+  contents: read
+jobs:
+  launch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Prepare isolated Android 15 device
+        run: |
+          image='system-images;android-35;default;x86_64'
+          sdkmanager --install 'emulator' "$image" </dev/null
+          echo no | avdmanager create avd -f -n radar -k "$image" -d pixel_6
+          adb start-server
+          emu="$ANDROID_HOME/emulator/emulator"
+          args=(-avd radar -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -dns-server 127.0.0.1)
+          if test -w /dev/kvm; then
+            "$emu" "${args[@]}" >emu.log 2>&1 &
+          else
+            sudo -u "$USER" -g kvm env HOME="$HOME" ANDROID_HOME="$ANDROID_HOME" "$emu" "${args[@]}" >emu.log 2>&1 &
+          fi
+          for attempt in {1..90}; do
+            if adb -e shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then exit 0; fi
+            sleep 2
+          done
+          tail -40 emu.log
+          exit 1
+      - name: Install release and verify offline home
+        run: |
+          adb -e shell input keyevent 82
+          adb -e install -r AI-Radar.apk
+          adb -e shell am start -W -n app.airadar.mobile/.MainActivity
+          sleep 9
+          adb -e shell dumpsys package app.airadar.mobile | grep 'versionName='
+          adb -e shell dumpsys webviewupdate | grep 'Current WebView' || true
+          adb -e shell uiautomator dump /sdcard/radar.xml
+          adb -e pull /sdcard/radar.xml
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          nodes=[n.attrib for n in ET.parse('radar.xml').iter('node') if n.attrib.get('package')=='app.airadar.mobile']
+          labels=' '.join(n.get('text','')+' '+n.get('content-desc','') for n in nodes)
+          print('app nodes',len(nodes),'visible content',labels[:350])
+          print('full UI',any(n['class']=='android.webkit.WebView' for n in nodes))
+          assert 'AI Radar' in labels and '额度快讯' in labels and ('最新动态' in labels or '热门作品' in labels)
+          PY
+      - if: failure()
+        run: adb -e logcat -d -s AndroidRuntime:E chromium:E | tail -25 || true
