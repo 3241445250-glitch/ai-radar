@@ -24,14 +24,18 @@ jobs:
         run: |
           image='system-images;android-35;default;x86_64'
           sdkmanager --install 'emulator' "$image" </dev/null
-          echo no | avdmanager create avd -f -n radar -k "$image" -d pixel_6
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/radar-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -f -n radar -k "$image" -d pixel_6 -p "$ANDROID_AVD_HOME/radar.avd"
+          test -s "$ANDROID_AVD_HOME/radar.avd/config.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s/radar.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/radar.ini"
           adb start-server
           emu="$ANDROID_HOME/emulator/emulator"
           args=(-avd radar -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -dns-server 127.0.0.1)
           if test -w /dev/kvm; then
             "$emu" "${args[@]}" >emu.log 2>&1 &
           else
-            sudo -n runuser -u "$USER" -g kvm -- env HOME="$HOME" ANDROID_HOME="$ANDROID_HOME" "$emu" "${args[@]}" >emu.log 2>&1 &
+            sudo -n runuser -u "$USER" -g kvm -- env HOME="$HOME" ANDROID_AVD_HOME="$ANDROID_AVD_HOME" ANDROID_HOME="$ANDROID_HOME" "$emu" "${args[@]}" >emu.log 2>&1 &
           fi
           device=$!
           for attempt in {1..90}; do
