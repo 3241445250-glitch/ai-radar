@@ -41,17 +41,17 @@ aside a{display:block;font-size:.93rem}footer{color:var(--muted);font-size:.89re
 <p><b>请点右上角「···」</b>，选择「在浏览器打开」。也可以复制地址，粘贴到手机自带浏览器。</p>
 <button id="copy" type="button">复制下载页地址</button>
 <div id="addr" aria-live="polite"></div></div>
-<a class="action" id="apk" href="./AI-Radar-1.0.4.apk" download="AI-Radar-1.0.4.apk">下载安卓安装包 1.0.4</a>
-<small>v1.0.4 · 1050 KB · Android 8.0 及以上</small>
-<p id="how">已装旧版可直接更新，无需卸载。下载完成后，打开<b>「文件管理」</b>，在<b>「下载」</b>或<b>「安装包」</b>里点 <b>AI-Radar-1.0.4.apk</b>，按系统提示确认安装。</p>
+<a class="action" id="apk" href="./AI-Radar-1.0.5.apk" download="AI-Radar-1.0.5.apk">下载安卓安装包 1.0.5</a>
+<small>v1.0.5 · 1050 KB · Android 8.0 及以上</small>
+<p id="how">已装旧版可直接更新，无需卸载。下载完成后，打开<b>「文件管理」</b>，在<b>「下载」</b>或<b>「安装包」</b>里点 <b>AI-Radar-1.0.5.apk</b>，按系统提示确认安装。</p>
 <details><summary>下载没有开始？</summary>
 <p>如果微信未显示下载提示，请在系统浏览器打开此页，再点下载。也可以在电脑下载后，用 USB 数据线把安装包复制到手机的 Download 文件夹。</p></details>
-<details><summary>核对安装包</summary><p>应用包名为 app.airadar.mobile，文件的 SHA-256 校验值如下。</p><code>f6d74dc778eb15534545f21f2308b33eefd558a8cf4f7d2be1c2ca74a0dae8e5</code></details>
+<details><summary>核对安装包</summary><p>应用包名为 app.airadar.mobile，文件的 SHA-256 校验值如下。</p><code>199546358c063370c89ffe1f48831814bad82dd0b3aba20bb687ea2e6cf279f3</code></details>
 </section>
 <details id="ios"><summary>iPhone 和 iPad 安装说明</summary>
 <p>用 Safari 打开 AI Radar 网页版，点「分享」，选择「添加到主屏幕」。首次打开需要能访问网页版。</p><a href="https://ai-radar-cn-edy.lively-kite-7842.chatgpt.site/">打开 AI Radar 网页版</a></details>
 </article>
-<aside><img src="./qr.png?v=104" width="250" height="250" alt="AI Radar 手机下载二维码"><div><b>手机扫码下载</b><a href="./qr.png?v=104" download="AI-Radar-QR.png">保存二维码</a></div></aside>
+<aside><img src="./qr.png?v=105" width="250" height="250" alt="AI Radar 手机下载二维码"><div><b>手机扫码下载</b><a href="./qr.png?v=105" download="AI-Radar-QR.png">保存二维码</a></div></aside>
 </main>
 <footer><span>AI Radar · 张智强</span><span>手机安装指南</span></footer>
 </div>
@@ -65,7 +65,7 @@ if(apple){document.body.classList.add('apple');el('ios').open=true}
 if(inApp&&!apple){
  el('wechat').hidden=false
  el('copy').onclick=async()=>{
- const url='https://3241445250-glitch.github.io/ai-radar/?v=104'
+ const url='https://3241445250-glitch.github.io/ai-radar/?v=105'
  try{await navigator.clipboard.writeText(url);el('addr').textContent='已复制，请粘贴到系统浏览器。'}
  catch{el('addr').textContent='请长按复制 '+url}
  }
